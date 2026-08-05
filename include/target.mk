@@ -52,10 +52,20 @@ DEFAULT_PACKAGES.nas:=\
 	lsblk \
 	mdadm
 # For router targets
+# flarewifi-fixes: swapped the legacy iptables/fw3 firewall stack (firewall,
+# iptables, ip6tables, libip6tc, kmod-ipt-nat6, kmod-nf-nathelper(-extra),
+# kmod-ipt-raw, iptables-mod-tproxy, iptables-mod-extra) for firewall4
+# (nftables-based) -- a CONFIG_IB_STANDALONE build only ships what it
+# explicitly compiles, so fw3's DEPENDS (libip4tc/libip6tc/libxtables, which
+# embed unversioned libiptext*.so files) never get built here, and no
+# official OpenWrt feed publishes an ABI-matching drop-in for them anymore
+# (upstream itself defaults to firewall4 too). firewall4 needs nothing else
+# added here -- its own DEPENDS (kmod-nft-core/fib/offload/nat, nftables-json,
+# ucode+mods) are pulled in via Kconfig select once it's selected in .config.
 DEFAULT_PACKAGES.router:=\
-	dnsmasq-full firewall iptables ppp ppp-mod-pppoe odhcp6c odhcpd-ipv6only ip6tables libip6tc kmod-ipt-nat6 \
-	block-mount coremark kmod-nf-nathelper kmod-nf-nathelper-extra kmod-ipt-raw kmod-tun \
-	iptables-mod-tproxy iptables-mod-extra ipset ip-full default-settings luci luci-proto-ipv6 \
+	dnsmasq-full firewall4 ppp ppp-mod-pppoe odhcp6c odhcpd-ipv6only \
+	block-mount coremark kmod-tun \
+	ipset ip-full default-settings luci luci-proto-ipv6 \
 	ddns-scripts_aliyun ddns-scripts_dnspod luci-app-ddns luci-app-upnp luci-app-autoreboot \
 	luci-app-arpbind luci-app-filetransfer luci-app-vsftpd luci-app-ssr-plus luci-app-vlmcsd \
 	luci-app-accesscontrol luci-app-nlbwmon luci-app-turboacc luci-app-wol curl ca-certificates
