@@ -232,8 +232,22 @@ macaddr_add() {
 
 macaddr_generate_from_mmc_cid() {
 	local mmc_dev=$1
+	local cid_file="/sys/class/block/$mmc_dev/device/cid"
 
-	local sd_hash=$(sha256sum /sys/class/block/$mmc_dev/device/cid)
+	# flarewifi: some boards (e.g. orangepi-5-plus units with no eMMC
+	# populated) never have $mmc_dev at all, so $cid_file doesn't exist.
+	# Without this guard, sha256sum fails to open it, the hash comes back
+	# empty, and the empty string then reaches arithmetic expansion further
+	# down this call chain (macaddr_setbit_la/macaddr_unsetbit_mc), which
+	# errors out ("arithmetic syntax error") instead of cleanly producing
+	# "no MAC available". Every caller of this function already guards on
+	# an empty result (e.g. board.d/02_network's
+	# `[ -n "$wan_mac" ] && ucidef_set_interface_macaddr ...`), so returning
+	# empty here is the safe, already-supported fallback -- not a behavior
+	# change for any board that actually has $mmc_dev.
+	[ -r "$cid_file" ] || return
+
+	local sd_hash=$(sha256sum "$cid_file")
 	local mac_base=$(macaddr_canonicalize "$(echo "${sd_hash}" | dd bs=1 count=12 2>/dev/null)")
 	echo "$(macaddr_unsetbit_mc "$(macaddr_setbit_la "${mac_base}")")"
 }
