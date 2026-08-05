@@ -71,8 +71,23 @@ else
 endif
 
 ifneq ($(CONFIG_SIGNATURE_CHECK),)
-	echo ''                                                        >> $(PKG_BUILD_DIR)/repositories.conf
-	echo 'option check_signature 0'                                >> $(PKG_BUILD_DIR)/repositories.conf
+	# Deliberately DON'T append "option check_signature" to
+	# repositories.conf here (unlike stock OpenWrt). opkg-lede's
+	# config-file parser (opkg_conf_set_option, libopkg/opkg_conf.c)
+	# treats OPKG_OPT_TYPE_BOOL options as pure PRESENCE flags -- it
+	# ignores the value token entirely and unconditionally sets the flag
+	# to 1 the moment ANY "option check_signature ..." line is seen, so a
+	# previous "option check_signature 0" here silently ENABLED checking
+	# instead of disabling it. This fork's own feeds (the local unsigned
+	# file:packages repo, plus official OpenWrt feeds wired in via
+	# custom_opkg_feeds with no matching key in this build's keyring) fail
+	# verification, and a failed check deletes the downloaded package list
+	# for that feed (see libopkg/opkg_cmd.c's opkg_update_cmd), not just
+	# the signature -- so leaving it enabled breaks package installs. The
+	# only way to actually disable it via this config format is to leave
+	# the line ABSENT, which is what check_signature's C default (0)
+	# already gives us. Keys/opkg-key are still staged below since
+	# --verify-program is passed to opkg unconditionally either way.
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)/keys
 	$(CP) -L $(STAGING_DIR_ROOT)/etc/opkg/keys/ $(PKG_BUILD_DIR)/
 	$(CP) -L $(STAGING_DIR_ROOT)/usr/sbin/opkg-key $(PKG_BUILD_DIR)/scripts/

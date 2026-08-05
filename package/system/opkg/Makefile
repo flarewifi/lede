@@ -83,9 +83,22 @@ define Package/opkg/install
 	$(INSTALL_DATA) ./files/opkg$(2).conf $(1)/etc/opkg.conf
 	$(INSTALL_BIN) ./files/20_migrate-feeds $(1)/etc/uci-defaults/
 	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/bin/opkg-cl $(1)/bin/opkg
-  ifneq ($(CONFIG_SIGNATURE_CHECK),)
-	echo "option check_signature 0" >> $(1)/etc/opkg.conf
-  endif
+	# Deliberately DON'T append "option check_signature" here even when
+	# CONFIG_SIGNATURE_CHECK is set (unlike stock OpenWrt). opkg-lede's
+	# config-file parser (opkg_conf_set_option, libopkg/opkg_conf.c)
+	# treats OPKG_OPT_TYPE_BOOL options as pure PRESENCE flags -- it
+	# ignores the value token entirely and unconditionally sets the flag
+	# to 1 the moment ANY "option check_signature ..." line is seen, so a
+	# previous "option check_signature 0" here silently ENABLED checking
+	# instead of disabling it. This fork's own feeds (the local unsigned
+	# file:packages repo, plus official OpenWrt feeds wired in via
+	# custom_opkg_feeds with no matching key in this build's keyring) fail
+	# verification, and a failed check deletes the downloaded package list
+	# for that feed (see opkg_cmd.c's opkg_update_cmd), not just the
+	# signature -- so leaving it enabled breaks package installs. The only
+	# way to actually disable it via this config format is to leave the
+	# line ABSENT, which is what check_signature's C default (0) already
+	# gives us.
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) ./files/opkg-key $(1)/usr/sbin/
 endef
